@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock &amp; Sessions Admin</title>
+<meta name="theme-color" content="#12643a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: sticky header with two work areas (Stock, Sessions) + Reports; each area = summary row, then a working form beside the list it changes. */
+:root{
+  --bg:#f3f5f2; --surface:#ffffff; --ink:#18211b; --muted:#5d6b61; --line:#dbe2dc;
+  --accent:#12643a; --accent-ink:#ffffff; --accent-soft:#e2f0e7;
+  --good:#1d7a45; --good-soft:#dff1e6; --warn:#9a6200; --warn-soft:#fbefd6; --bad:#b3261e; --bad-soft:#fbe3e1;
+  --font-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --font-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r:10px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#101511; --surface:#181f1a; --ink:#e6ece7; --muted:#9aa89e; --line:#2b352e;
+    --accent:#4cc47f; --accent-ink:#0b1a10; --accent-soft:#1d3426;
+    --good:#5fd08f; --good-soft:#173322; --warn:#f0b54a; --warn-soft:#382a10; --bad:#ff8a80; --bad-soft:#3a1715;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#101511; --surface:#181f1a; --ink:#e6ece7; --muted:#9aa89e; --line:#2b352e;
+  --accent:#4cc47f; --accent-ink:#0b1a10; --accent-soft:#1d3426;
+  --good:#5fd08f; --good-soft:#173322; --warn:#f0b54a; --warn-soft:#382a10; --bad:#ff8a80; --bad-soft:#3a1715;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--font-body);font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--font-display);font-weight:700;letter-spacing:.01em;margin:0;text-wrap:balance}
+h2{font-size:22px} h3{font-size:18px}
+button,input,select,textarea{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar{max-width:1240px;margin:0 auto;padding:10px 16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.brand{display:flex;flex-direction:column;line-height:1.1;margin-right:auto}
+.brand h1{font-size:24px;text-transform:uppercase}
+.brand span{font-size:13px;color:var(--muted)}
+nav{display:flex;gap:4px;background:var(--bg);padding:4px;border-radius:999px}
+nav button{border:0;background:transparent;padding:7px 16px;border-radius:999px;cursor:pointer;font-weight:600;color:var(--muted)}
+nav button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+main{max-width:1240px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.status{padding:8px 12px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:14px}
+.status:empty{display:none}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.tile b{display:block;font-family:var(--font-display);font-size:28px;line-height:1.1}
+.tile span{font-size:13px;color:var(--muted)}
+.cols{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.cols{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px;min-width:0}
+.card-head{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.muted{color:var(--muted)} .small{font-size:13px}
+label{display:grid;gap:4px;font-size:13px;color:var(--muted);font-weight:500}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0;width:100%}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1 1 120px}
+.btn{border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.danger{color:var(--bad)}
+.btn.sm{padding:4px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;padding:8px 6px;cursor:pointer;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+td.num,th.num{text-align:right;white-space:nowrap}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--accent-soft)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.good{background:var(--good-soft);color:var(--good)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.neutral{background:var(--bg);color:var(--muted)}
+.lines{display:grid;gap:8px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) 70px auto;gap:6px;align-items:center}
+.line .meta{grid-column:1/-1;font-size:12px;color:var(--muted);margin-top:-4px}
+.totals{display:grid;gap:2px;font-size:14px;border-top:1px dashed var(--line);padding-top:8px}
+.totals div{display:flex;justify-content:space-between}
+.totals .big{font-weight:700;font-size:16px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .dow{font-size:12px;color:var(--muted);text-align:center;font-weight:600}
+.cal button{aspect-ratio:1/0.82;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:4px 6px;min-width:0}
+.cal button.out{opacity:.35}
+.cal button.today{border-color:var(--accent)}
+.cal button.has{background:var(--accent-soft)}
+.cal button.sel{outline:2px solid var(--accent);outline-offset:-1px}
+.cal button .d{font-weight:600}
+.cal button .n{font-size:11px;font-weight:700;color:var(--accent)}
+.checklist{display:grid;gap:4px;max-height:420px;overflow:auto}
+.check{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;border:1px solid var(--line);cursor:pointer;color:var(--ink);font-size:14px;font-weight:500}
+.check input{width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.check .grow{flex:1;min-width:0}
+.check.on{background:var(--accent-soft);border-color:var(--accent)}
+.empty{padding:16px;text-align:center;color:var(--muted);font-size:14px}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);padding:0;width:min(560px,calc(100vw - 32px))}
+dialog::backdrop{background:rgb(0 0 0 / .45)}
+dialog form,dialog .dbody{padding:18px;display:grid;gap:12px}
+.dactions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:20;max-width:calc(100vw - 32px)}
+.toast:empty{display:none}
+.reports{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.hidden{display:none !important}
+@media (max-width:600px){
+  [data-sm]{display:block !important}
+  .bar{padding:8px 12px;gap:8px}
+  .brand h1{font-size:19px} .brand span{display:none}
+  nav{width:100%} nav button{flex:1;padding:7px 8px}
+  main{padding:12px}
+  .hide-sm{display:none}
+  .tile b{font-size:22px}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .cal .n .w{display:none}
+  .card{padding:12px}
+  td,th{padding-left:5px;padding-right:5px}
+}
+.right{text-align:right}
+@media (prefers-reduced-motion:no-preference){.btn,.cal button,nav button{transition:background .15s,border-color .15s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><h1 id="bizName">Football Choreography</h1><span>Stock &amp; session admin</span></div>
+    <nav role="tablist" aria-label="Sections">
+      <button role="tab" data-tab="stock" aria-selected="true" id="tab-stock">Stock</button>
+      <button role="tab" data-tab="sessions" aria-selected="false" id="tab-sessions">Sessions</button>
+      <button role="tab" data-tab="reports" aria-selected="false" id="tab-reports">Reports</button>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="status" id="status"></div>
+
+  <!-- ============ STOCK ============ -->
+  <section id="view-stock" class="grid" style="display:grid;gap:16px">
+    <div class="tiles" id="stockTiles"></div>
+    <div class="cols">
+      <div class="card" id="txnCard">
+        <div class="card-head"><h2>Record stock movement</h2></div>
+        <div class="seg" role="group" aria-label="Movement type">
+          <button type="button" data-type="sale" aria-pressed="true" id="type-sale">Sale</button>
+          <button type="button" data-type="purchase" aria-pressed="false" id="type-purchase">Purchase</button>
+          <button type="button" data-type="adjust" aria-pressed="false" id="type-adjust">Stock count</button>
+        </div>
+        <div class="row">
+          <label>Date<input type="date" id="txnDate"></label>
+          <label id="partyLabel"><span id="partyText">Client</span><input id="txnParty" list="partyList" placeholder="Optional"></label>
+        </div>
+        <datalist id="partyList"></datalist>
+        <div class="lines" id="txnLines"></div>
+        <button type="button" class="btn sm" id="addLine" style="justify-self:start">+ Add another item</button>
+        <label id="discLabel"><span id="discText">Discount given to client (R)</span><input type="number" id="txnDiscount" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></label>
+        <label>Note<input id="txnNote" placeholder="Optional"></label>
+        <div class="totals" id="txnTotals"></div>
+        <button type="button" class="btn primary" id="saveTxn">Save sale</button>
+      </div>
+      <div style="display:grid;gap:16px;min-width:0">
+        <div class="card">
+          <div class="card-head"><h2>Stock on hand</h2><button class="btn sm" id="addProduct">+ New product</button></div>
+          <div class="tablewrap"><table id="stockTable"></table></div>
+          <p class="small muted" style="margin:0">Prices shown are today's. Change a price with <b>Edit</b>: the new price applies from the date you choose, and saved sales and purchases keep the price they were recorded at.</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Recent movements</h2>
+            <label style="flex:0 1 200px">Show<select id="txnFilter"><option value="all">All types</option><option value="sale">Sales</option><option value="purchase">Purchases</option><option value="adjust">Stock counts</option></select></label>
+          </div>
+          <div class="tablewrap"><table id="txnTable"></table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SESSIONS ============ -->
+  <section id="view-sessions" class="hidden" style="display:grid;gap:16px">
+    <div class="tiles" id="sessTiles"></div>
+    <div class="cols">
+      <div class="card">
+        <div class="card-head">
+          <button class="btn sm" id="calPrev" aria-label="Previous month">‹</button>
+          <h2 id="calTitle" style="flex:1;text-align:center"></h2>
+          <button class="btn sm" id="calNext" aria-label="Next month">›</button>
+        </div>
+        <div class="cal" id="cal"></div>
+        <div id="sessEditor" style="display:grid;gap:10px"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Players</h2>
+          <div class="row" style="flex:0 1 auto">
+            <label style="flex:0 1 170px">Find<input id="playerSearch" placeholder="Name or parent"></label>
+            <button class="btn sm" id="addPlayer" style="flex:0 0 auto">+ New player</button>
+          </div>
+        </div>
+        <div class="tablewrap"><table id="playerTable"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ REPORTS ============ -->
+  <section id="view-reports" class="hidden" style="display:grid;gap:16px">
+    <div class="card">
+      <div class="card-head"><h2>PDF reports</h2></div>
+      <div class="row">
+        <label>From<input type="date" id="repFrom"></label>
+        <label>To<input type="date" id="repTo"></label>
+        <label>Business name on reports<input id="bizInput"></label>
+        <button class="btn" id="saveBiz" style="flex:0 0 auto">Save name</button>
+      </div>
+      <p class="small muted" style="margin:0" id="pdfNote">Reports use the From and To dates above. Stock and balance reports are as at the To date. PDFs save to your Downloads folder.</p>
+    </div>
+    <div class="reports">
+      <div class="card"><h3>Stock on hand &amp; valuation</h3><p class="small muted" style="margin:0">Quantity of every product as at the To date, valued at cost and at selling price.</p><button class="btn primary rep" data-rep="stock">Download PDF</button></div>
+      <div class="card"><h3>Sales &amp; purchases</h3><p class="small muted" style="margin:0">Every movement in the period, with client and supplier discounts, cost of sales and gross profit, plus a per-product summary.</p><button class="btn primary rep" data-rep="sales">Download PDF</button></div>
+      <div class="card"><h3>Price list &amp; price history</h3><p class="small muted" style="margin:0">Today's cost and selling prices and every earlier price with its effective date.</p><button class="btn primary rep" data-rep="prices">Download PDF</button></div>
+      <div class="card"><h3>Session balances</h3><p class="small muted" style="margin:0">Each player's sessions bought, attended and remaining as at the To date.</p><button class="btn primary rep" data-rep="balances">Download PDF</button></div>
+      <div class="card"><h3>Attendance register</h3><p class="small muted" style="margin:0">Players by session date for the period, with a tick for each attendance.</p><button class="btn primary rep" data-rep="register">Download PDF</button></div>
+      <div class="card"><h3>Player statement</h3><label>Player<select id="repPlayer"></select></label><button class="btn primary rep" data-rep="statement">Download PDF</button></div>
+    </div>
+    <div class="card" id="backupCard">
+      <div class="card-head"><h2>Backup &amp; restore</h2><span class="pill neutral" id="lastBackup"></span></div>
+      <p class="small muted" style="margin:0">Your data is stored only on this phone. If the phone is lost, reset, or Chrome's site data is cleared, it is gone. Make a backup every week and keep the file somewhere safe, such as Google Drive or your own WhatsApp chat.</p>
+      <div class="row">
+        <button class="btn primary" id="backupBtn" style="flex:0 1 auto">Make backup</button>
+        <label class="btn" for="restoreFile" style="flex:0 1 auto;color:var(--ink);font-size:15px;display:inline-block">Restore from backup</label>
+        <input type="file" id="restoreFile" accept=".json,application/json" class="hidden">
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="jspdf.umd.min.js"></script>
+<script src="jspdf.plugin.autotable.min.js"></script>
+<script>
+(function(){
+"use strict";
+// ---------- state ----------
+const S = { products:{}, txns:[], players:{}, purchases:[], sessions:{}, settings:{business:"Football Choreography"} };
+const COLS = ["products","txns","players","purchases","sessions","settings"];
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+const r2 = n => Math.round(n*100)/100;
+const money = n => (n<0?"-":"") + "R " + Math.abs(r2(n)).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const pad = n => String(n).padStart(2,"0");
+const ymd = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const today = () => ymd(new Date());
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const fmtDate = s => { if(!s) return ""; const [y,m,d]=s.split("-"); return +d+" "+MONTHS[+m-1].slice(0,3)+" "+y; };
+const uid = p => p + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+let toastT; function toast(msg){ $("toast").textContent=msg; clearTimeout(toastT); toastT=setTimeout(()=>$("toast").textContent="",3500); }
+function setStatus(msg){ $("status").textContent = msg || ""; }
+
+// ---------- prices ----------
+function history(p){ return (p.history||[]).slice().sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0); }
+function priceAt(p, date){
+  const h = history(p); if(!h.length) return {cost:0,price:0,from:""};
+  let cur = h[0]; for(const e of h){ if(e.from<=date) cur=e; } return cur;
+}
+const productList = () => Object.values(S.products).sort((a,b)=>a.code.localeCompare(b.code));
+const activeProducts = () => productList().filter(p=>p.active!==false);
+
+// ---------- stock maths ----------
+function qtyEffect(t,l){ return t.type==="purchase" ? l.qty : t.type==="sale" ? -l.qty : l.qty; }
+function onHand(code, asAt){
+  let q=0; for(const t of S.txns){ if(asAt && t.date>asAt) continue; for(const l of t.lines||[]) if(l.code===code) q+=qtyEffect(t,l); } return q;
+}
+function txnTotals(t){
+  let gross=0, cost=0; for(const l of t.lines||[]){ gross += l.qty*(t.type==="sale"?l.unitPrice:l.unitCost); cost += l.qty*l.unitCost; }
+  const disc = num(t.discount);
+  return { gross:r2(gross), cost:r2(cost), discount:disc, net:r2(gross-disc), profit: t.type==="sale" ? r2(gross-disc-cost) : 0 };
+}
+function periodSummary(from,to){
+  const s={sales:0,clientDisc:0,netSales:0,cogs:0,gp:0,purch:0,suppDisc:0,netPurch:0,count:0};
+  for(const t of S.txns){ if(t.date<from||t.date>to) continue; const x=txnTotals(t);
+    if(t.type==="sale"){s.sales+=x.gross;s.clientDisc+=x.discount;s.cogs+=x.cost;s.count++;}
+    if(t.type==="purchase"){s.purch+=x.gross;s.suppDisc+=x.discount;}
+  }
+  s.netSales=s.sales-s.clientDisc; s.gp=s.netSales-s.cogs; s.netPurch=s.purch-s.suppDisc; return s;
+}
+
+// ---------- session maths ----------
+const playerList = () => Object.values(S.players).sort((a,b)=>(a.name+" "+a.surname).localeCompare(b.name+" "+b.surname));
+const fullName = p => p ? (p.name + (p.surname? " "+p.surname:"")) : "Removed player";
+function bought(id, asAt){ let n=0; for(const pu of S.purchases) if(pu.playerId===id && (!asAt||pu.date<=asAt)) n+=num(pu.sessions); return n; }
+function attended(id, asAt, from){ let n=0; for(const s of Object.values(S.sessions)) if((!asAt||s.date<=asAt)&&(!from||s.date>=from)&&(s.attendees||[]).includes(id)) n++; return n; }
+const balance = (id, asAt) => bought(id,asAt) - attended(id,asAt);
+function balPill(b){ const cls = b<0?"bad":b<=2?"warn":"good"; return `<span class="pill ${cls}">${b} left</span>`; }
+
+// ---------- local storage (this phone only) ----------
+const KEY="fc-admin-data-v1", META="fc-admin-meta-v1";
+let RAW=null;
+function seedRaw(){
+  const r={products:{},txns:{},players:{},purchases:{},sessions:{},settings:{main:{business:"Football Choreography"}}};
+  [["SGS01","Fully Sublimated Home Shirt","Green",280,450],["SGS02","Fully Sublimated Home Shorts","Green",120,250],["SGK01","Fully Sublimated Home Kit","Green",440,650],
+   ["SAS01","Fully Sublimated Away Shirt","White",280,450],["SAS02","Fully Sublimated Away Shorts","White",120,250],["SAK01","Fully Sublimated Away Kit","White",440,650],
+   ["SEG01","Supporters Embroided Golf T-shirt","White",250,350],["SEG02","Supporters Embroided Golf T-shirt","Black",250,350],["SDS01","Supporters DTF Shorts","ALL",80,175],
+   ["SPS01","Supporters Promo Shirt","ALL",100,200],["SHG01","Shinguards","Custom",450,650]]
+   .forEach(([code,description,colour,cost,price])=>r.products[code]={code,description,colour,active:true,history:[{from:"2026-11-27",cost,price}]});
+  ["Aiden","Aaron","Nicholas","Sebastian","Jude","Wandile","Asi","Nathi","Wonga","Zenande","Buntu","Matthew","Jake"]
+   .forEach(n=>r.players["p-"+n.toLowerCase()]={name:n,surname:"",level:"",parent:"",active:true,createdAt:Date.now()});
+  return r;
+}
+function saveRaw(){ localStorage.setItem(KEY, JSON.stringify(RAW)); }
+function validRaw(r){ return r && typeof r==="object" && COLS.every(c=>r[c] && typeof r[c]==="object" && !Array.isArray(r[c])); }
+function loadRaw(){
+  let r=null; try{ r=JSON.parse(localStorage.getItem(KEY)); }catch(e){ r=null; }
+  if(!validRaw(r)){ r=seedRaw(); RAW=r; try{ saveRaw(); }catch(e){ setStatus("This browser won't let the app save data. Open it in Chrome, not a private tab."); } }
+  RAW=r;
+}
+const docsOf = col => Object.entries(RAW[col]||{}).map(([id,v])=>({id,data:()=>v}));
+function ingestAll(){ COLS.forEach(c=>ingest(c,docsOf(c))); }
+async function write(path, data){
+  const [col,id]=path.split("/"); const had=Object.prototype.hasOwnProperty.call(RAW[col],id), prev=RAW[col][id];
+  RAW[col][id]=data;
+  try{ saveRaw(); }catch(e){ if(had) RAW[col][id]=prev; else delete RAW[col][id]; throw new Error("The phone's storage for this app is full. Make a backup, then delete old entries."); }
+  ingest(col,docsOf(col)); renderAll();
+}
+async function remove(path){
+  const [col,id]=path.split("/"); const prev=RAW[col][id]; delete RAW[col][id];
+  try{ saveRaw(); }catch(e){ RAW[col][id]=prev; throw new Error("Couldn't save the change on this phone."); }
+  ingest(col,docsOf(col)); renderAll();
+}
+function errMsg(e){
+  if(!e) return "Something went wrong.";
+  if(e.code==="invalid_argument") return "You don't have permission to change this data, or the entry was invalid.";
+  if(e.code==="quota_exceeded") return "Storage is full. Delete some old entries and try again.";
+  if(e.code==="resource_exhausted") return "Too many saves at once. Wait a moment and try again.";
+  return e.message || "Couldn't save. Check your connection and try again.";
+}
+function ingest(col, docs){
+  if(col==="products"){ S.products={}; docs.forEach(d=>{const x=d.data(); S.products[x.code||d.id]={...x,code:x.code||d.id};}); }
+  if(col==="txns"){ S.txns=docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.createdAt||0)-(a.createdAt||0)); }
+  if(col==="players"){ S.players={}; docs.forEach(d=>S.players[d.id]={...d.data(),id:d.id}); }
+  if(col==="purchases"){ S.purchases=docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.date<b.date?1:-1); }
+  if(col==="sessions"){ S.sessions={}; docs.forEach(d=>{const x=d.data(); S.sessions[x.date||d.id]={...x,date:x.date||d.id};}); }
+  if(col==="settings"){ const m=docs.find(d=>d.id==="main"); if(m) S.settings={...S.settings,...m.data()}; }
+}
+function getMeta(){ try{ return JSON.parse(localStorage.getItem(META))||{}; }catch(e){ return {}; } }
+function setMeta(m){ try{ localStorage.setItem(META, JSON.stringify({...getMeta(),...m})); }catch(e){} }
+function backupStatus(){
+  const m=getMeta(), el=$("lastBackup");
+  const hasData = Object.keys(RAW.txns).length || Object.keys(RAW.purchases).length || Object.keys(RAW.sessions).length;
+  if(!m.lastBackup){ el.textContent="No backup yet"; el.className="pill "+(hasData?"warn":"neutral"); }
+  else { const days=Math.floor((Date.now()-m.lastBackup)/864e5); el.textContent="Last backup "+fmtDate(ymd(new Date(m.lastBackup))); el.className="pill "+(days>7?"warn":"good"); }
+  const stale = hasData && (!m.lastBackup || Date.now()-m.lastBackup>7*864e5);
+  setStatus(stale ? "You haven't made a backup in over a week. Go to Reports and tap Make backup." : "");
+}
+$("backupBtn").onclick=async()=>{
+  const name="FC-admin-backup-"+today()+".json";
+  const text=JSON.stringify({app:"fc-admin",version:1,exportedAt:new Date().toISOString(),data:RAW});
+  const file=new File([text],name,{type:"application/json"});
+  try{
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:"Admin backup "+today()}); }
+    else { const a=document.createElement("a"); a.href=URL.createObjectURL(file); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
+    setMeta({lastBackup:Date.now()}); backupStatus(); toast("Backup made. Keep the file somewhere safe.");
+  }catch(e){ if(e && e.name==="AbortError") toast("Backup cancelled."); else toast("Couldn't make the backup: "+(e.message||e)); }
+};
+$("restoreFile").onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  let obj; try{ obj=JSON.parse(await f.text()); }catch(err){ toast("That file isn't a backup from this app."); return; }
+  const data=obj && obj.data; if(!validRaw(data)){ toast("That file isn't a backup from this app."); return; }
+  confirmDlg("Replace everything with this backup?", "Backup from "+(obj.exportedAt?fmtDate(obj.exportedAt.slice(0,10)):"unknown date")+": "+Object.keys(data.products).length+" products, "+Object.keys(data.players).length+" players, "+Object.keys(data.txns).length+" stock movements, "+Object.keys(data.sessions).length+" sessions. What's on the phone now will be overwritten.", "Restore backup", async()=>{
+    const old=RAW; RAW=data; try{ saveRaw(); }catch(err){ RAW=old; throw new Error("Not enough storage on this phone to restore."); }
+    ingestAll(); sessDraft=null; renderAll(); toast("Backup restored.");
+  });
+};
+// ---------- tabs ----------
+let tab="stock";
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
+  tab=b.dataset.tab; document.querySelectorAll("nav button").forEach(x=>x.setAttribute("aria-selected",x===b?"true":"false"));
+  ["stock","sessions","reports"].forEach(t=>$("view-"+t).classList.toggle("hidden",t!==tab)); renderAll();
+}));
+
+// ---------- STOCK: draft movement ----------
+const draft = { type:"sale", lines:[{code:"",qty:1}] };
+$("txnDate").value = today();
+document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{
+  draft.type=b.dataset.type; document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"));
+  $("partyText").textContent = draft.type==="sale"?"Client":draft.type==="purchase"?"Supplier":"Reason";
+  $("txnParty").placeholder = draft.type==="adjust"?"e.g. Opening stock, damaged":"Optional";
+  $("discLabel").classList.toggle("hidden",draft.type==="adjust");
+  $("discText").textContent = draft.type==="sale"?"Discount given to client (R)":"Discount received from supplier (R)";
+  $("saveTxn").textContent = draft.type==="sale"?"Save sale":draft.type==="purchase"?"Save purchase":"Save stock count";
+  renderLines();
+}));
+$("addLine").addEventListener("click",()=>{ draft.lines.push({code:"",qty:1}); renderLines(); });
+$("txnDate").addEventListener("change",()=>{ renderLines(); });
+$("txnDiscount").addEventListener("input",renderTotals);
+
+function lineMeta(l,date){
+  const p=S.products[l.code]; if(!p) return "";
+  const pr=priceAt(p,date), oh=onHand(p.code);
+  if(draft.type==="sale") return `${money(pr.price)} each · cost ${money(pr.cost)} · ${oh} in stock`+(l.qty>oh?` <span class="pill warn">more than in stock</span>`:"");
+  if(draft.type==="purchase") return `${money(pr.cost)} each · ${oh} in stock now`;
+  return `${oh} in stock now. Enter a positive number to add stock, negative to remove (e.g. -2).`;
+}
+function renderLines(){
+  const date=$("txnDate").value||today(); const prods=activeProducts();
+  const opts = '<option value="">Choose a product…</option>' + prods.map(p=>`<option value="${esc(p.code)}">${esc(p.code)} · ${esc(p.description)} (${esc(p.colour)})</option>`).join("");
+  $("txnLines").innerHTML = draft.lines.map((l,i)=>{
+    const meta=lineMeta(l,date);
+    return `<div class="line"><select data-i="${i}" class="lc" id="line-code-${i}" aria-label="Product ${i+1}">${opts}</select>
+      <input type="number" data-i="${i}" class="lq" id="line-qty-${i}" value="${esc(l.qty)}" step="1" ${draft.type==="adjust"?"":'min="1"'} aria-label="Quantity ${i+1}">
+      <button type="button" class="btn sm danger lx" data-i="${i}" aria-label="Remove line ${i+1}" ${draft.lines.length<2?"disabled":""}>✕</button>
+      <div class="meta" id="line-meta-${i}">${meta}</div></div>`;
+  }).join("");
+  draft.lines.forEach((l,i)=>{ $("line-code-"+i).value=l.code; });
+  $("txnLines").querySelectorAll(".lc").forEach(s=>s.addEventListener("change",e=>{draft.lines[+e.target.dataset.i].code=e.target.value; renderLines();}));
+  $("txnLines").querySelectorAll(".lq").forEach(s=>s.addEventListener("input",e=>{const i=+e.target.dataset.i; draft.lines[i].qty=parseInt(e.target.value,10)||0; $("line-meta-"+i).innerHTML=lineMeta(draft.lines[i],$("txnDate").value||today()); renderTotals();}));
+  $("txnLines").querySelectorAll(".lx").forEach(s=>s.addEventListener("click",e=>{draft.lines.splice(+e.currentTarget.dataset.i,1); renderLines();}));
+  renderTotals();
+}
+function buildTxn(){
+  const date=$("txnDate").value||today();
+  const lines = draft.lines.filter(l=>l.code && S.products[l.code] && l.qty).map(l=>{ const p=S.products[l.code], pr=priceAt(p,date);
+    return {code:p.code, description:p.description, colour:p.colour||"", qty:l.qty, unitCost:pr.cost, unitPrice:pr.price}; });
+  return { type:draft.type, date, party:$("txnParty").value.trim(), note:$("txnNote").value.trim(),
+    discount: draft.type==="adjust"?0:r2(num($("txnDiscount").value)), lines, createdAt:Date.now() };
+}
+function renderTotals(){
+  const t=buildTxn(), x=txnTotals(t); let h="";
+  if(t.type==="sale") h=`<div><span>Sales at selling price</span><span>${money(x.gross)}</span></div><div><span>Less client discount</span><span>${money(-x.discount)}</span></div><div class="big"><span>Amount to receive</span><span>${money(x.net)}</span></div><div class="muted small"><span>Cost of sales ${money(x.cost)}</span><span>Gross profit ${money(x.profit)}</span></div>`;
+  else if(t.type==="purchase") h=`<div><span>Purchases at cost</span><span>${money(x.gross)}</span></div><div><span>Less supplier discount</span><span>${money(-x.discount)}</span></div><div class="big"><span>Amount to pay</span><span>${money(x.net)}</span></div>`;
+  else { const q=t.lines.reduce((a,l)=>a+l.qty,0); h=`<div class="big"><span>Net change in units</span><span>${q>0?"+":""}${q}</span></div><div class="muted small"><span>Value at cost</span><span>${money(x.cost)}</span></div>`; }
+  $("txnTotals").innerHTML=h;
+}
+$("saveTxn").addEventListener("click", async ()=>{
+  const t=buildTxn();
+  if(!t.lines.length){ toast("Choose at least one product and a quantity."); return; }
+  if(t.type!=="adjust" && t.lines.some(l=>l.qty<=0)){ toast("Quantities must be 1 or more."); return; }
+  if(t.discount<0){ toast("Discount can't be negative."); return; }
+  const btn=$("saveTxn"); btn.disabled=true;
+  try { await write("txns/"+uid("t"), t);
+    toast((t.type==="sale"?"Sale":t.type==="purchase"?"Purchase":"Stock count")+" saved.");
+    draft.lines=[{code:"",qty:1}]; $("txnParty").value=""; $("txnNote").value=""; $("txnDiscount").value=""; renderLines();
+  } catch(e){ toast(errMsg(e)); } finally { btn.disabled=false; }
+});
+$("txnFilter").addEventListener("change",renderStock);
+
+function renderStock(){
+  const d=today(), monthStart=d.slice(0,8)+"01", m=periodSummary(monthStart,d);
+  let units=0, value=0; for(const p of productList()){ const q=onHand(p.code); units+=q; value+=Math.max(q,0)*priceAt(p,d).cost; }
+  $("stockTiles").innerHTML = [
+    [units,"Units in stock"],[money(value),"Stock value at cost"],[money(m.netSales),"Net sales this month"],[money(m.gp),"Gross profit this month"]
+  ].map(([b,s])=>`<div class="tile"><b>${esc(b)}</b><span>${s}</span></div>`).join("");
+  const prods=productList();
+  $("stockTable").innerHTML = prods.length ? `<thead><tr><th>Code</th><th>Description</th><th class="hide-sm">Colour</th><th class="num">On hand</th><th class="num hide-sm">Cost</th><th class="num">Price</th><th class="num hide-sm">Profit</th><th></th></tr></thead><tbody>`+
+    prods.map(p=>{ const pr=priceAt(p,d), q=onHand(p.code); const pill = q<0?"bad":q===0?"neutral":q<=2?"warn":"good";
+      return `<tr${p.active===false?' style="opacity:.55"':''}><td><b>${esc(p.code)}</b></td><td>${esc(p.description)}<div class="small muted" style="display:none" data-sm>${esc(p.colour)}</div>${p.active===false?' <span class="pill neutral">hidden</span>':''}</td><td class="hide-sm">${esc(p.colour)}</td>
+      <td class="num"><span class="pill ${pill}">${q}</span></td><td class="num hide-sm">${money(pr.cost)}</td><td class="num">${money(pr.price)}</td><td class="num hide-sm">${money(pr.price-pr.cost)}</td>
+      <td class="num"><button class="btn sm ep" data-code="${esc(p.code)}">Edit</button></td></tr>`; }).join("")+"</tbody>"
+    : `<tbody><tr><td class="empty">No products yet. Add one with New product.</td></tr></tbody>`;
+  $("stockTable").querySelectorAll(".ep").forEach(b=>b.addEventListener("click",()=>productDialog(b.dataset.code)));
+  const f=$("txnFilter").value; const list=S.txns.filter(t=>f==="all"||t.type===f).slice(0,40);
+  $("txnTable").innerHTML = list.length ? `<thead><tr><th>Date</th><th>Type</th><th>Items</th><th class="hide-sm">Client / supplier</th><th class="num hide-sm">Discount</th><th class="num">Net</th><th></th></tr></thead><tbody>`+
+    list.map(t=>{ const x=txnTotals(t); const label=t.type==="sale"?'<span class="pill good">Sale</span>':t.type==="purchase"?'<span class="pill warn">Purchase</span>':'<span class="pill neutral">Count</span>';
+      const items=(t.lines||[]).map(l=>`${(t.type==="adjust"&&l.qty>0)?"+":""}${l.qty} × ${esc(l.code)}`).join(", ");
+      return `<tr><td>${fmtDate(t.date)}</td><td>${label}</td><td>${items}${t.note?`<div class="small muted">${esc(t.note)}</div>`:""}</td><td class="hide-sm">${esc(t.party)}</td>
+      <td class="num hide-sm">${t.type==="adjust"?"":money(x.discount)}</td><td class="num">${t.type==="adjust"?"":money(x.net)}</td>
+      <td class="num"><button class="btn sm danger dt" data-id="${esc(t.id)}">Delete</button></td></tr>`; }).join("")+"</tbody>"
+    : `<tbody><tr><td class="empty">No movements yet. Record a purchase or a stock count first so you have stock to sell.</td></tr></tbody>`;
+  $("txnTable").querySelectorAll(".dt").forEach(b=>b.addEventListener("click",()=>{
+    const t=S.txns.find(x=>x.id===b.dataset.id); if(!t) return;
+    confirmDlg("Delete this movement?", `${fmtDate(t.date)} · ${(t.lines||[]).map(l=>l.qty+" × "+l.code).join(", ")}. Stock and reports will update. This can't be undone.`, "Delete", async()=>{ await remove("txns/"+t.id); toast("Movement deleted."); });
+  }));
+  const parties=new Set(); S.txns.forEach(t=>t.party&&parties.add(t.party)); playerList().forEach(p=>p.parent&&parties.add(p.parent));
+  $("partyList").innerHTML=[...parties].map(x=>`<option value="${esc(x)}"></option>`).join("");
+  renderLines();
+}
+$("addProduct").addEventListener("click",()=>productDialog(null));
+
+function productDialog(code){
+  const p = code? S.products[code] : null; const cur = p? priceAt(p,today()) : {cost:"",price:""};
+  const hist = p? history(p).slice().reverse().map(h=>`<tr><td>${fmtDate(h.from)}</td><td class="num">${money(h.cost)}</td><td class="num">${money(h.price)}</td></tr>`).join("") : "";
+  openDlg(`<form id="pf"><h2>${p?"Edit "+esc(p.code):"New product"}</h2>
+    <div class="row"><label>Item code<input id="pf-code" required maxlength="20" value="${esc(p?.code)}" ${p?"disabled":""} placeholder="e.g. SGS03"></label>
+    <label>Colour<input id="pf-colour" value="${esc(p?.colour)}"></label></div>
+    <label>Description<input id="pf-desc" required value="${esc(p?.description)}"></label>
+    <div class="row"><label>Cost price (R)<input id="pf-cost" type="number" step="0.01" min="0" required value="${esc(cur.cost)}"></label>
+    <label>Selling price (R)<input id="pf-price" type="number" step="0.01" min="0" required value="${esc(cur.price)}"></label>
+    <label>Prices apply from<input id="pf-from" type="date" required value="${today()}"></label></div>
+    ${p?`<label class="check" style="font-weight:500"><input type="checkbox" id="pf-hidden" ${p.active===false?"checked":""}> Hide from the movement form (discontinued)</label>
+    <div><h3>Price history</h3><div class="tablewrap"><table><thead><tr><th>From</th><th class="num">Cost</th><th class="num">Price</th></tr></thead><tbody>${hist}</tbody></table></div></div>`:""}
+    <div class="dactions"><button type="button" class="btn" id="pf-cancel">Cancel</button><button class="btn primary" id="pf-save">Save product</button></div></form>`);
+  $("pf-cancel").onclick=closeDlg;
+  $("pf").onsubmit=async e=>{ e.preventDefault();
+    const c=(p?p.code:$("pf-code").value.trim().toUpperCase());
+    if(!/^[A-Z0-9_\-.]+$/.test(c)){ toast("Use letters, numbers, - or _ in the code."); return; }
+    if(!p && S.products[c]){ toast("That code already exists."); return; }
+    const entry={from:$("pf-from").value||today(), cost:r2(num($("pf-cost").value)), price:r2(num($("pf-price").value))};
+    let h=p?history(p).filter(x=>x.from!==entry.from):[]; const changed=!p || (()=>{const o=priceAt(p,entry.from); return o.cost!==entry.cost||o.price!==entry.price;})();
+    if(changed) h.push(entry); else h=history(p);
+    const doc={code:c, description:$("pf-desc").value.trim(), colour:$("pf-colour").value.trim(), active: p? !$("pf-hidden").checked : true, history:h};
+    try{ await write("products/"+c, doc); closeDlg(); toast("Product saved."); }catch(err){ toast(errMsg(err)); }
+  };
+}
+
+// ---------- dialog ----------
+function openDlg(html){ $("dlgBody").innerHTML=html; const d=$("dlg"); if(!d.open) d.showModal(); }
+function closeDlg(){ $("dlg").close(); }
+function confirmDlg(title,body,okText,fn){
+  openDlg(`<div class="dbody"><h2>${esc(title)}</h2><p style="margin:0">${esc(body)}</p><div class="dactions"><button class="btn" id="cd-no">Cancel</button><button class="btn primary" id="cd-yes">${esc(okText)}</button></div></div>`);
+  $("cd-no").onclick=closeDlg; $("cd-yes").onclick=async()=>{ try{ await fn(); closeDlg(); }catch(e){ toast(errMsg(e)); } };
+}
+
+// ---------- SESSIONS ----------
+let calY, calM, selDate=today(), sessDraft=null;
+{ const t=new Date(); calY=t.getFullYear(); calM=t.getMonth(); }
+$("calPrev").onclick=()=>{ calM--; if(calM<0){calM=11;calY--;} renderCal(); };
+$("calNext").onclick=()=>{ calM++; if(calM>11){calM=0;calY++;} renderCal(); };
+function renderCal(){
+  $("calTitle").textContent=MONTHS[calM]+" "+calY;
+  const first=new Date(calY,calM,1), start=new Date(first); start.setDate(1-((first.getDay()+6)%7));
+  let h=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="dow">${d}</div>`).join("");
+  for(let i=0;i<42;i++){ const d=new Date(start); d.setDate(start.getDate()+i); const k=ymd(d); const s=S.sessions[k]; const n=s?(s.attendees||[]).length:0;
+    if(i>=35 && d.getMonth()!==calM) break;
+    h+=`<button type="button" data-d="${k}" class="${d.getMonth()!==calM?"out ":""}${k===today()?"today ":""}${s?"has ":""}${k===selDate?"sel":""}" aria-label="${fmtDate(k)}${s?", "+n+" players":""}"><span class="d">${d.getDate()}</span>${s?`<span class="n">${n}<span class="w"> ${n===1?"kid":"kids"}</span></span>`:""}</button>`; }
+  $("cal").innerHTML=h;
+  $("cal").querySelectorAll("button").forEach(b=>b.onclick=()=>{ selDate=b.dataset.d; sessDraft=null; renderCal(); });
+  renderSessEditor();
+}
+function renderSessEditor(){
+  const s=S.sessions[selDate];
+  if(!sessDraft || sessDraft.date!==selDate) sessDraft={date:selDate, ids:new Set(s?s.attendees:[]), note:s?.note||""};
+  const players=playerList().filter(p=>p.active!==false || sessDraft.ids.has(p.id));
+  const cnt=sessDraft.ids.size;
+  $("sessEditor").innerHTML = `<div class="card-head"><h3>${fmtDate(selDate)}</h3><span class="pill ${s?"good":"neutral"}">${s?"Session saved":"No session yet"}</span></div>
+    <p class="small muted" style="margin:0">Tick each player who trained. Saving takes one session off each ticked player's balance.</p>
+    <div class="checklist">${players.length? players.map(p=>{ const on=sessDraft.ids.has(p.id); const wasOn=s&&(s.attendees||[]).includes(p.id);
+      const bal=balance(p.id) + (wasOn?1:0) - (on?1:0);
+      return `<label class="check ${on?"on":""}"><input type="checkbox" data-id="${esc(p.id)}" id="att-${esc(p.id)}" ${on?"checked":""}><span class="grow">${esc(fullName(p))} <span class="small muted">${esc(p.level)}</span></span>${balPill(bal)}</label>`; }).join("") : '<div class="empty">Add players first.</div>'}</div>
+    <label>Session note<input id="sessNote" value="${esc(sessDraft.note)}" placeholder="Optional, e.g. venue or focus"></label>
+    <div class="row" style="align-items:center"><span><b>${cnt}</b> ${cnt===1?"player":"players"} ticked</span>
+    ${s?'<button class="btn danger" id="sessDel" style="flex:0 0 auto">Delete session</button>':""}
+    <button class="btn primary" id="sessSave" style="flex:0 0 auto">${s?"Update session":"Save session"}</button></div>`;
+  $("sessEditor").querySelectorAll(".checklist input").forEach(c=>c.onchange=()=>{ c.checked?sessDraft.ids.add(c.dataset.id):sessDraft.ids.delete(c.dataset.id); renderSessEditor(); });
+  $("sessNote").oninput=e=>sessDraft.note=e.target.value;
+  $("sessSave").onclick=async()=>{
+    if(!sessDraft.ids.size){ toast("Tick at least one player, or delete the session."); return; }
+    try{ await write("sessions/"+selDate,{date:selDate, attendees:[...sessDraft.ids], note:sessDraft.note.trim(), updatedAt:Date.now()}); toast("Session for "+fmtDate(selDate)+" saved."); sessDraft=null; }
+    catch(e){ toast(errMsg(e)); }
+  };
+  if(s) $("sessDel").onclick=()=>confirmDlg("Delete this session?", fmtDate(selDate)+": "+(s.attendees||[]).length+" players get their session back.", "Delete session", async()=>{ await remove("sessions/"+selDate); sessDraft=null; toast("Session deleted."); });
+}
+$("playerSearch").addEventListener("input",renderPlayers);
+function renderPlayers(){
+  const q=$("playerSearch").value.trim().toLowerCase();
+  const list=playerList().filter(p=>!q||[p.name,p.surname,p.parent,p.level].join(" ").toLowerCase().includes(q));
+  $("playerTable").innerHTML = list.length? `<thead><tr><th>Player</th><th class="hide-sm">Level</th><th class="hide-sm">Parent</th><th class="num">Bought</th><th class="num">Used</th><th class="num">Balance</th></tr></thead><tbody>`+
+    list.map(p=>`<tr class="click" data-id="${esc(p.id)}" tabindex="0"><td><b>${esc(fullName(p))}</b>${p.active===false?' <span class="pill neutral">inactive</span>':""}</td><td class="hide-sm">${esc(p.level)}</td><td class="hide-sm">${esc(p.parent)}</td>
+      <td class="num">${bought(p.id)}</td><td class="num">${attended(p.id)}</td><td class="num">${balPill(balance(p.id))}</td></tr>`).join("")+"</tbody>"
+    : `<tbody><tr><td class="empty">${q?"No players match.":"No players yet. Add one with New player."}</td></tr></tbody>`;
+  $("playerTable").querySelectorAll("tr.click").forEach(r=>{ r.onclick=()=>playerDialog(r.dataset.id); r.onkeydown=e=>{ if(e.key==="Enter") playerDialog(r.dataset.id); }; });
+  const tot=playerList().filter(p=>p.active!==false), monthStart=today().slice(0,8)+"01";
+  const sessMonth=Object.values(S.sessions).filter(s=>s.date>=monthStart&&s.date<=today());
+  const low=tot.filter(p=>balance(p.id)<=0).length;
+  $("sessTiles").innerHTML=[[tot.length,"Active players"],[sessMonth.length,"Sessions this month"],[sessMonth.reduce((a,s)=>a+(s.attendees||[]).length,0),"Attendances this month"],[low,"Players with 0 or fewer sessions"]]
+    .map(([b,s])=>`<div class="tile"><b>${esc(b)}</b><span>${s}</span></div>`).join("");
+}
+$("addPlayer").onclick=()=>playerDialog(null);
+function playerDialog(id){
+  const p=id?S.players[id]:null;
+  let hist="";
+  if(p){
+    const ev=[]; S.purchases.filter(x=>x.playerId===id).forEach(x=>ev.push({date:x.date,kind:"buy",n:num(x.sessions),x}));
+    Object.values(S.sessions).filter(s=>(s.attendees||[]).includes(id)).forEach(s=>ev.push({date:s.date,kind:"att",n:-1}));
+    ev.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.kind==="buy"?-1:1)); let run=0; ev.forEach(e=>{run+=e.n;e.run=run;});
+    hist = ev.length? ev.reverse().map(e=>`<tr><td>${fmtDate(e.date)}</td><td>${e.kind==="buy"?`Bought ${e.n} sessions${e.x.amount?" · "+money(e.x.amount):""}${e.x.note?` <span class="muted">${esc(e.x.note)}</span>`:""}`:"Attended session"}</td>
+      <td class="num">${e.n>0?"+"+e.n:e.n}</td><td class="num">${e.run}</td><td class="num">${e.kind==="buy"?`<button type="button" class="btn sm danger dp" data-id="${esc(e.x.id)}">Delete</button>`:""}</td></tr>`).join("")
+      : `<tr><td colspan="5" class="empty">No purchases or sessions yet.</td></tr>`;
+  }
+  openDlg(`<form id="plf"><h2>${p?esc(fullName(p)):"New player"}</h2>
+    <div class="row"><label>Name<input id="pl-name" required value="${esc(p?.name)}"></label><label>Surname<input id="pl-surname" value="${esc(p?.surname)}"></label></div>
+    <div class="row"><label>Playing level<input id="pl-level" value="${esc(p?.level)}" placeholder="e.g. U12"></label><label>Parent<input id="pl-parent" value="${esc(p?.parent)}"></label></div>
+    ${p?`<label class="check" style="font-weight:500"><input type="checkbox" id="pl-inactive" ${p.active===false?"checked":""}> Inactive (hide from the session list)</label>`:""}
+    <div class="dactions"><button type="button" class="btn" id="pl-cancel">Close</button><button class="btn primary">Save details</button></div>
+    ${p?`<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px"><div class="card-head"><h3>Sessions bought</h3>${balPill(balance(id))}</div>
+      <div class="row"><label>Date<input type="date" id="pu-date" value="${today()}"></label><label>Sessions<input type="number" id="pu-n" min="1" step="1" value="" placeholder="e.g. 8"></label>
+      <label>Amount paid (R)<input type="number" id="pu-amt" min="0" step="0.01" placeholder="Optional"></label></div>
+      <div class="row"><label>Note<input id="pu-note" placeholder="Optional"></label><button type="button" class="btn primary" id="pu-add" style="flex:0 0 auto">Add sessions</button></div>
+      <div class="tablewrap"><table><thead><tr><th>Date</th><th>Entry</th><th class="num">+/−</th><th class="num">Balance</th><th></th></tr></thead><tbody>${hist}</tbody></table></div></div>`:""}
+  </form>`);
+  $("pl-cancel").onclick=closeDlg;
+  $("plf").onsubmit=async e=>{ e.preventDefault();
+    const pid=id||uid("p");
+    const doc={name:$("pl-name").value.trim(), surname:$("pl-surname").value.trim(), level:$("pl-level").value.trim(), parent:$("pl-parent").value.trim(), active: p? !$("pl-inactive").checked : true, createdAt:p?.createdAt||Date.now()};
+    if(!doc.name){ toast("Enter a name."); return; }
+    try{ await write("players/"+pid, doc); toast("Player saved."); if(!p) playerDialog(pid); else closeDlg(); }catch(err){ toast(errMsg(err)); }
+  };
+  if(p){
+    $("pu-add").onclick=async()=>{ const n=parseInt($("pu-n").value,10); if(!(n>0)){ toast("Enter how many sessions were bought."); return; }
+      try{ await write("purchases/"+uid("s"),{playerId:id,date:$("pu-date").value||today(),sessions:n,amount:r2(num($("pu-amt").value)),note:$("pu-note").value.trim(),createdAt:Date.now()});
+        toast(n+" sessions added for "+fullName(p)+"."); setTimeout(()=>playerDialog(id),50);
+      }catch(err){ toast(errMsg(err)); } };
+    $("dlgBody").querySelectorAll(".dp").forEach(b=>b.onclick=async()=>{ try{ await remove("purchases/"+b.dataset.id); toast("Purchase deleted."); setTimeout(()=>playerDialog(id),50);}catch(err){toast(errMsg(err));} });
+  }
+}
+
+// ---------- REPORTS ----------
+{ const t=new Date(); $("repFrom").value=ymd(new Date(t.getFullYear(),t.getMonth(),1)); $("repTo").value=today(); }
+$("saveBiz").onclick=async()=>{ const v=$("bizInput").value.trim(); if(!v) return; try{ await write("settings/main",{...S.settings,business:v}); toast("Name saved."); }catch(e){ toast(errMsg(e)); } };
+function renderReports(){
+  if(document.activeElement!==$("bizInput")) $("bizInput").value=S.settings.business||"";
+  const sel=$("repPlayer"), v=sel.value; sel.innerHTML=playerList().map(p=>`<option value="${esc(p.id)}">${esc(fullName(p))}</option>`).join(""); if(v) sel.value=v;
+}
+document.querySelectorAll(".rep").forEach(b=>b.addEventListener("click",()=>makeReport(b.dataset.rep, b)));
+
+function newDoc(title, sub, landscape){
+  const { jsPDF } = window.jspdf; const doc=new jsPDF({orientation:landscape?"landscape":"portrait",unit:"mm",format:"a4"});
+  const W=doc.internal.pageSize.getWidth();
+  doc.setFillColor(18,100,58); doc.rect(0,0,W,3,"F");
+  doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(18,100,58); doc.text((S.settings.business||"").toUpperCase(),14,13);
+  doc.setFontSize(17); doc.setTextColor(24,33,27); doc.text(title,14,21);
+  doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor(93,107,97); doc.text(sub,14,27);
+  doc.text("Generated "+fmtDate(today()),W-14,13,{align:"right"});
+  return doc;
+}
+const TBL = { theme:"grid", styles:{fontSize:8.5,cellPadding:1.8,lineColor:[219,226,220],lineWidth:.2,textColor:[24,33,27]}, headStyles:{fillColor:[18,100,58],textColor:255,fontStyle:"bold"}, footStyles:{fillColor:[226,240,231],textColor:[24,33,27],fontStyle:"bold"}, alternateRowStyles:{fillColor:[247,249,247]}, margin:{left:14,right:14} };
+function tbl(doc, opts){ doc.autoTable({...TBL, ...opts, styles:{...TBL.styles,...(opts.styles||{})}}); return doc.lastAutoTable.finalY; }
+function footers(doc){ const n=doc.internal.getNumberOfPages(), W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight();
+  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFontSize(8); doc.setTextColor(93,107,97); doc.text("Page "+i+" of "+n,W-14,H-8,{align:"right"}); } }
+const R = n => money(n);
+
+async function makeReport(kind, btn){
+  if(!window.jspdf){ toast("The PDF tool didn't load. Check your connection and reload the page."); return; }
+  const from=$("repFrom").value, to=$("repTo").value;
+  if(!from||!to||from>to){ toast("Choose a From date on or before the To date."); return; }
+  const period=fmtDate(from)+" to "+fmtDate(to); let doc, name;
+  if(kind==="stock"){
+    doc=newDoc("Stock on hand & valuation","As at "+fmtDate(to));
+    let tq=0,tc=0,tp=0; const body=productList().map(p=>{ const q=onHand(p.code,to), pr=priceAt(p,to); tq+=q; tc+=q*pr.cost; tp+=q*pr.price;
+      return [p.code,p.description,p.colour||"",q,R(pr.cost),R(q*pr.cost),R(pr.price),R(q*pr.price)]; });
+    tbl(doc,{startY:32, head:[["Code","Description","Colour","Qty","Unit cost","Value at cost","Unit price","Value at price"]], body, foot:[["","Total","",tq,"",R(tc),"",R(tp)]],
+      columnStyles:{3:{halign:"right"},4:{halign:"right"},5:{halign:"right"},6:{halign:"right"},7:{halign:"right"}}});
+    name="Stock on hand "+to;
+  }
+  if(kind==="sales"){
+    doc=newDoc("Sales & purchases",period, true); const s=periodSummary(from,to);
+    let y=tbl(doc,{startY:32, tableWidth:120, head:[["Summary","Amount"]], body:[
+      ["Sales at selling price",R(s.sales)],["Less discounts given to clients",R(-s.clientDisc)],["Net sales",R(s.netSales)],["Cost of sales (list cost at date of sale)",R(s.cogs)],["Gross profit",R(s.gp)],
+      ["Gross margin on net sales", s.netSales? (s.gp/s.netSales*100).toFixed(1)+"%":"–"],
+      ["Purchases at cost",R(s.purch)],["Less discounts received from suppliers",R(-s.suppDisc)],["Net purchases",R(s.netPurch)]],
+      columnStyles:{1:{halign:"right"}}, didParseCell:d=>{ if(d.section==="body"&&[2,4,8].includes(d.row.index)) d.cell.styles.fontStyle="bold"; }});
+    const rows=[]; S.txns.filter(t=>t.date>=from&&t.date<=to).slice().reverse().forEach(t=>{ const x=txnTotals(t);
+      (t.lines||[]).forEach((l,i)=>rows.push([i?"":fmtDate(t.date), i?"":({sale:"Sale",purchase:"Purchase",adjust:"Stock count"}[t.type]), i?"":(t.party||""), l.code+" "+l.description+(l.colour?" ("+l.colour+")":""), l.qty,
+        t.type==="sale"?R(l.unitPrice):R(l.unitCost), t.type==="adjust"?"":R(l.qty*(t.type==="sale"?l.unitPrice:l.unitCost)), t.type==="sale"?R(l.qty*l.unitCost):"", i?"":(t.type==="adjust"?"":R(x.discount)), i?"":(t.type==="adjust"?"":R(x.net))])); });
+    y=tbl(doc,{startY:y+8, head:[["Date","Type","Client / supplier","Item","Qty","Unit price","Line total","Cost of sales","Discount","Net"]], body:rows.length?rows:[["No movements in this period","","","","","","","","",""]],
+      columnStyles:{4:{halign:"right"},5:{halign:"right"},6:{halign:"right"},7:{halign:"right"},8:{halign:"right"},9:{halign:"right"}}});
+    const per={}; S.txns.filter(t=>t.type==="sale"&&t.date>=from&&t.date<=to).forEach(t=>(t.lines||[]).forEach(l=>{ const k=l.code; per[k]=per[k]||{d:l.description,q:0,s:0,c:0}; per[k].q+=l.qty; per[k].s+=l.qty*l.unitPrice; per[k].c+=l.qty*l.unitCost; }));
+    const pr=Object.entries(per).sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v])=>[k,v.d,v.q,R(v.s),R(v.c),R(v.s-v.c)]);
+    if(pr.length) tbl(doc,{startY:y+8, head:[["Code","Product","Qty sold","Sales (before discount)","Cost of sales","Profit before discount"]], body:pr, columnStyles:{2:{halign:"right"},3:{halign:"right"},4:{halign:"right"},5:{halign:"right"}}});
+    name="Sales and purchases "+from+" to "+to;
+  }
+  if(kind==="prices"){
+    doc=newDoc("Price list & price history","Current prices as at "+fmtDate(today()));
+    const d=today(); let y=tbl(doc,{startY:32, head:[["Code","Description","Colour","Cost","Selling price","Profit","Margin"]],
+      body:activeProducts().map(p=>{const x=priceAt(p,d); return [p.code,p.description,p.colour||"",R(x.cost),R(x.price),R(x.price-x.cost),x.price?((x.price-x.cost)/x.price*100).toFixed(0)+"%":"–"];}),
+      columnStyles:{3:{halign:"right"},4:{halign:"right"},5:{halign:"right"},6:{halign:"right"}}});
+    const rows=[]; productList().forEach(p=>history(p).forEach((h,i)=>rows.push([i?"":p.code, i?"":p.description, fmtDate(h.from), R(h.cost), R(h.price)])));
+    tbl(doc,{startY:y+8, head:[["Code","Description","Effective from","Cost","Selling price"]], body:rows, columnStyles:{3:{halign:"right"},4:{halign:"right"}}});
+    name="Price list "+d;
+  }
+  if(kind==="balances"){
+    doc=newDoc("Session balances","As at "+fmtDate(to));
+    let tb=0,ta=0; const body=playerList().map(p=>{ const b=bought(p.id,to), a=attended(p.id,to); tb+=b; ta+=a; return [fullName(p),p.level||"",p.parent||"",b,a,b-a]; });
+    tbl(doc,{startY:32, head:[["Player","Level","Parent","Bought","Attended","Balance"]], body, foot:[["Total","","",tb,ta,tb-ta]],
+      columnStyles:{3:{halign:"right"},4:{halign:"right"},5:{halign:"right",fontStyle:"bold"}},
+      didParseCell:d=>{ if(d.section==="body"&&d.column.index===5&&num(d.cell.raw)<0) d.cell.styles.textColor=[179,38,30]; }});
+    name="Session balances "+to;
+  }
+  if(kind==="register"){
+    const dates=Object.keys(S.sessions).filter(d=>d>=from&&d<=to).sort();
+    doc=newDoc("Attendance register",period+" · "+dates.length+" sessions", true);
+    if(!dates.length){ tbl(doc,{startY:32, head:[["Result"]], body:[["No sessions in this period"]]}); }
+    const ps=playerList().filter(p=>p.active!==false || dates.some(d=>(S.sessions[d].attendees||[]).includes(p.id)));
+    let y=32;
+    for(let i=0;i<dates.length;i+=16){ const chunk=dates.slice(i,i+16);
+      const body=ps.map(p=>[fullName(p), ...chunk.map(d=>(S.sessions[d].attendees||[]).includes(p.id)?"X":""), chunk.filter(d=>(S.sessions[d].attendees||[]).includes(p.id)).length]);
+      const foot=[["Players present", ...chunk.map(d=>(S.sessions[d].attendees||[]).length), chunk.reduce((a,d)=>a+(S.sessions[d].attendees||[]).length,0)]];
+      const cs={}; for(let c=1;c<=chunk.length+1;c++) cs[c]={halign:"center"};
+      y=tbl(doc,{startY:i?y+8:y, head:[["Player", ...chunk.map(d=>{const [,m,dd]=d.split("-"); return +dd+" "+MONTHS[+m-1].slice(0,3);}), "Total"]], body, foot, columnStyles:{0:{cellWidth:42},...cs}, styles:{fontSize:8}});
+    }
+    if(dates.length){ const ids=new Set(ps.map(p=>p.id)); const tot=ps.map(p=>[fullName(p),attended(p.id,to,from)]);
+      tbl(doc,{startY:y+8, tableWidth:90, head:[["Player","Sessions in period"]], body:tot, columnStyles:{1:{halign:"right"}}}); }
+    name="Attendance register "+from+" to "+to;
+  }
+  if(kind==="statement"){
+    const id=$("repPlayer").value, p=S.players[id]; if(!p){ toast("Choose a player."); return; }
+    doc=newDoc("Player statement: "+fullName(p), period+(p.level?" · "+p.level:"")+(p.parent?" · Parent: "+p.parent:""));
+    const dayBefore=(()=>{const d=new Date(from+"T00:00:00"); d.setDate(d.getDate()-1); return ymd(d);})();
+    const open=balance(id,dayBefore); let run=open; const ev=[];
+    S.purchases.filter(x=>x.playerId===id&&x.date>=from&&x.date<=to).forEach(x=>ev.push({date:x.date,k:0,t:"Bought sessions"+(x.note?" ("+x.note+")":""),n:num(x.sessions),amt:num(x.amount)}));
+    Object.values(S.sessions).filter(s=>s.date>=from&&s.date<=to&&(s.attendees||[]).includes(id)).forEach(s=>ev.push({date:s.date,k:1,t:"Attended session",n:-1,amt:0}));
+    ev.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.k-b.k);
+    const body=[["","Opening balance","","",open]].concat(ev.map(e=>{run+=e.n; return [fmtDate(e.date),e.t,e.amt?R(e.amt):"",e.n>0?"+"+e.n:String(e.n),run];}));
+    tbl(doc,{startY:32, head:[["Date","Entry","Amount paid","Sessions","Balance"]], body, foot:[["","Closing balance","","",run]], columnStyles:{2:{halign:"right"},3:{halign:"right"},4:{halign:"right"}}});
+    name="Statement "+fullName(p)+" "+from+" to "+to;
+  }
+  footers(doc);
+  try{ doc.save(name.replace(/[\\/:*?"<>|]/g,"-")+".pdf"); toast("PDF saved to Downloads."); }
+  catch(e){ toast("Couldn't save the PDF: "+(e.message||e)); }
+}
+
+// ---------- render ----------
+function renderAll(){
+  $("bizName").textContent=S.settings.business||"Football Choreography";
+  if(tab==="stock") renderStock();
+  if(tab==="sessions"){ renderCal(); renderPlayers(); }
+  if(tab==="reports") renderReports();
+  if(RAW) backupStatus();
+}
+loadRaw(); ingestAll(); renderLines(); renderAll(); backupStatus();
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>
